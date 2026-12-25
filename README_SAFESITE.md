@@ -62,3 +62,6 @@ Les résultats finaux agrégés sont dans reports/final/. Le rapport EDA de déc
 ## 6. Analyse des erreurs
 
 [Exemples d’échecs classés par cause, méthode et résultats](reports/final/error_analysis/README.md).
+
+## Tableau de bord SafeSite
+Lancer `python -m streamlit run app_safesite.py` depuis la racine. Les neuf pages présentent les résultats finaux, la préparation des données, le benchmark, le CNN, la robustesse, les erreurs et le rapport. Les résultats agrégés sont inclus dans `reports/final/dashboard_data.json` ; la démonstration et les photos annotées nécessitent les fichiers et checkpoints locaux (exclus de Git). La démonstration utilise le CPU pour la compatibilité.

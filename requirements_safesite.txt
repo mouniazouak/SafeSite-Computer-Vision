@@ -9,3 +9,5 @@ ultralytics
 streamlit
 jupyter
 ImageHash
+pandas
+altair
