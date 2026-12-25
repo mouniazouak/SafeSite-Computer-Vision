@@ -1,0 +1,44 @@
+{
+  "confidence_threshold": 0.25,
+  "iou_threshold": 0.5,
+  "models": {
+    "yolov8n": {
+      "images": 1130,
+      "annotations": 18055,
+      "tp": 5410,
+      "fp": 734,
+      "fn": 12645,
+      "causes": {
+        "overlap_without_tp": 845,
+        "missed": 6765,
+        "localization": 472,
+        "below_threshold": 5035,
+        "background": 151,
+        "class_confusion": 100,
+        "class_and_localization": 4,
+        "duplicate": 7
+      },
+      "precision": 0.8805338541666666,
+      "recall": 0.2996399889227361
+    },
+    "faster_rcnn": {
+      "images": 1130,
+      "annotations": 18055,
+      "tp": 4860,
+      "fp": 20517,
+      "fn": 13195,
+      "causes": {
+        "missed": 6053,
+        "localization": 15223,
+        "background": 3868,
+        "below_threshold": 1226,
+        "class_and_localization": 217,
+        "duplicate": 997,
+        "overlap_without_tp": 5916,
+        "class_confusion": 212
+      },
+      "precision": 0.19151199905426172,
+      "recall": 0.2691775131542509
+    }
+  }
+}

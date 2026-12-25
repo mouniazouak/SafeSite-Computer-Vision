@@ -1,0 +1,7 @@
+id,crop,true_class,predicted_class,confidence,cause
+cnn-0-1,SHWD_000260_0.jpg,helmet,no_helmet,0.9960343241691589,fausse_alerte
+cnn-0-2,SHWD_001179_0.jpg,helmet,no_helmet,0.9904614090919495,fausse_alerte
+cnn-0-3,SHWD_part2_000341_2.jpg,helmet,no_helmet,0.9881937503814697,fausse_alerte
+cnn-1-1,SHWD_PartB_02310_4.jpg,no_helmet,helmet,0.9876887202262878,risque_non_detecte
+cnn-1-2,SHWD_PartB_02350_0.jpg,no_helmet,helmet,0.9786561727523804,risque_non_detecte
+cnn-1-3,SHWD_000595_1.jpg,no_helmet,helmet,0.939431369304657,risque_non_detecte

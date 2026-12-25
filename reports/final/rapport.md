@@ -76,3 +76,7 @@ Configuration : résolution YOLO 224 px, maximum 300 détections, backbone gelé
 - Le plafonnement de l'entraînement par classe sacrifie une partie des exemples majoritaires; validation/test full gardent leur distribution naturelle.
 - Comparaison exploratoire mono-graine; des répétitions et intervalles de confiance renforceraient la conclusion.
 - Aucun usage de surveillance autonome ou décision de sécurité; validation terrain indispensable.
+
+## 6. Analyse des erreurs
+
+[Exemples d’échecs classés par cause, méthode et résultats](error_analysis/README.md).

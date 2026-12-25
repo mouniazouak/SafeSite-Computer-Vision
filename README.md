@@ -58,3 +58,7 @@ L'utilisateur a demande la formation des detecteurs sur Intel XPU. Les stages fu
 
 ## Vérification et publication
 Les résultats finaux agrégés sont dans reports/final/. Le rapport EDA de décembre est un document historique. Le fichier requirements.txt est un gel de l’environnement local Intel XPU, pas un installateur générique. Pour une nouvelle installation, utiliser requirements_safesite.txt après installation des roues torch/torchvision adaptées. Sur CPU, passer -ClassifierDevice cpu -DetectorDevice cpu (les résultats et réglages peuvent différer). Le diagnostic XPU de la campagne finale a nécessité une relance séparée des détecteurs via safesite_lab.retry_detection après safesite_lab.batch ; ne pas relancer sur un dossier de résultats achevé sans sauvegarde. Le prototype local est à usage académique uniquement.
+
+## 6. Analyse des erreurs
+
+[Exemples d’échecs classés par cause, méthode et résultats](reports/final/error_analysis/README.md).

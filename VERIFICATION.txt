@@ -8,3 +8,4 @@ Final local Windows verification — 2026-12-25
 - Streamlit AppTest: zero exceptions, two comparisons shown; HTTP health endpoint OK.
 - Full aggregate report and plots: reports/final/. Raw images, weights, local environments and detailed prediction outputs excluded from Git.
 - Limitations: single seed, reduced detector resolution and frozen backbones on XPU; dataset annotation mapping and licensing require independent review. Not certified safety software.
+- Error analysis: 5 additional automated tests passed (9 total); both detectors audited on 1130 test images and selected CNN errors illustrated on an 800-crop sample.
