@@ -1,0 +1,11 @@
+# Reuse existing torch and torchvision XPU wheels; do NOT reinstall them with plain pip.
+numpy
+Pillow
+scikit-learn
+opencv-python
+joblib
+matplotlib
+ultralytics
+streamlit
+jupyter
+ImageHash

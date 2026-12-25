@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/
+results/
+weights/
+*.pt
+*.joblib
+.safesite-transfer-*/
+SafeSite_Projet_Complet.zip
+
+# Local secrets, credentials and maintenance scripts
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.pfx
+*.p12
+patch_detection_retry.py
+probe_detection_xpu.py
+
+*.tmp

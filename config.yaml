@@ -1,0 +1,14 @@
+project: SafeSite
+seed: 20261207
+dataset: SHWD
+classes: [helmet, no_helmet]
+grouped_split: [0.70, 0.15, 0.15]
+perceptual_hash_threshold: 5
+classifier_device: auto
+detector_device: xpu
+classification_models: [hog_svm, hog_rf, cnn, resnet18, mobilenet_v3_small, efficientnet_b0]
+detection_models: [yolov8n, faster_rcnn]
+selection:
+  classification: validation_macro_f1
+  detection: validation_map50_95
+# Reference of the defaults implemented in the Python CLI modules.
