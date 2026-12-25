@@ -65,3 +65,5 @@ Les résultats finaux agrégés sont dans reports/final/. Le rapport EDA de déc
 
 ## Tableau de bord SafeSite
 Lancer `python -m streamlit run app_safesite.py` depuis la racine. Les neuf pages présentent les résultats finaux, la préparation des données, le benchmark, le CNN, la robustesse, les erreurs et le rapport. Les résultats agrégés sont inclus dans `reports/final/dashboard_data.json` ; la démonstration et les photos annotées nécessitent les fichiers et checkpoints locaux (exclus de Git). La démonstration utilise le CPU pour la compatibilité.
+
+La page **Démo intelligente** propose six scènes industrielles du jeu de test SHWD (si les données sont présentes), ainsi que l’import d’une image personnelle. Elle compare YOLOv8n et Faster R-CNN au même seuil de confiance, affiche les boîtes et scores, exporte les images annotées et, lorsque les labels sont disponibles, calcule les appariements par classe à IoU ≥ 0,50, les faux positifs et les objets manqués. Ces résultats par image ne remplacent pas les métriques globales du rapport.

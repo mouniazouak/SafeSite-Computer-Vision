@@ -38,6 +38,7 @@ div.stButton > button[kind="primary"], div.stDownloadButton > button {border-rad
 .safe-card p {color:#536b7a;margin:6px 0 0;font-size:.91rem;line-height:1.6}
 .safe-logo {background:#0c827c;color:white;font-size:1.56rem;padding:.45rem .64rem;border-radius:12px;margin-right:.5rem;display:inline-block;font-weight:800}
 .safe-side {font-size:1.48rem;color:#fff;font-weight:750;letter-spacing:-.04em;margin:8px 0 16px}
+.safe-key {display:flex;align-items:center;gap:.4rem;margin:4px 0 10px;color:#345267;font-size:.87rem;font-weight:600}.safe-dot {display:inline-block;width:11px;height:11px;border-radius:50%;}.safe-dot.green {background:#087F55}.safe-dot.red {background:#BE2635}
 .safe-foot {font-size:.8rem;color:#667e8c;border-top:1px solid #dce5eb;padding-top:1rem;margin-top:2rem;}
 @media(max-width:700px){[data-testid="stMainBlockContainer"]{padding:1rem;} .safe-hero{padding:20px;} .safe-hero h1{font-size:1.6rem;}}
 </style>
@@ -249,7 +250,7 @@ def load_model(name,path,compact):
     m=model_rcnn(False,compact);m.load_state_dict(torch.load(path,map_location="cpu",weights_only=True));return m.eval()
 def infer(im,name,checkpoint,threshold,compact):
     import torch
-    start=time.perf_counter();m=load_model(name,str(checkpoint),compact)
+    m=load_model(name,str(checkpoint),compact);start=time.perf_counter()
     if name=="yolov8n":
         o=m.predict(im,imgsz=224 if compact else 320,conf=threshold,device="cpu",max_det=300 if compact else 100,verbose=False)[0]
         preds=[(int(c),float(s),b.tolist()) for c,s,b in zip(o.boxes.cls.cpu(),o.boxes.conf.cpu(),o.boxes.xyxy.cpu())]
@@ -258,66 +259,173 @@ def infer(im,name,checkpoint,threshold,compact):
         with torch.inference_mode():o=m([to_tensor(im)])[0]
         preds=[(int(c)-1,float(s),b.tolist()) for c,s,b in zip(o["labels"],o["scores"],o["boxes"]) if float(s)>=threshold]
     return preds,(time.perf_counter()-start)*1000
-def annotate(im,preds):
-    im=im.copy();draw=ImageDraw.Draw(im)
-    try:font=ImageFont.truetype("arial.ttf",max(12,int(im.width/75)))
-    except OSError:font=ImageFont.load_default()
-    for label,score,b in sorted(preds,key=lambda p:p[1]):
-        color="#198757" if label==0 else "#bc242b"
-        x,y=max(0,b[0]),max(0,b[1]-19);t=f"{'Casque' if label==0 else 'Sans casque'} {score:.0%}"
-        box=draw.textbbox((x,y),t,font=font)
-        draw.rectangle(b,outline=color,width=max(2,im.width//400));draw.rectangle((box[0]-2,box[1]-2,box[2]+2,box[3]+2),fill=color);draw.text((x,y),t,font=font,fill="white")
-    return im
+# Hand-selected photographs from the existing held-out SHWD test set.
+DEMO_SCENES={
+    "SHWD_part2_001690.jpg":("Atelier de production","Technicien au premier plan et opérateur en arrière-plan."),
+    "SHWD_part2_001915.jpg":("Installation industrielle","Équipe en inspection devant les équipements d’une usine."),
+    "SHWD_000357.jpg":("Maintenance mécanique","Opérateurs réunis autour d’une machine industrielle."),
+    "SHWD_part2_002001.jpg":("Chantier de construction","Travaux de ferraillage sur un chantier extérieur."),
+    "SHWD_000097.jpg":("Travaux intérieurs","Ouvriers en activité dans un bâtiment en construction."),
+    "SHWD_001289.jpg":("Équipe en usine","Groupe devant des cuves et équipements industriels."),
+}
+
+def draw_detections(im,preds,reference=False):
+    w,h=im.size; factor=max(1,900/w)
+    canvas=im.resize((round(w*factor),round(h*factor)),Image.Resampling.LANCZOS) if factor>1 else im.copy()
+    W,H=canvas.size; draw=ImageDraw.Draw(canvas)
+    size=max(15,round(W/62)); pad=max(3,size//4); line=max(3,round(W/340))
+    try:font=ImageFont.truetype("arialbd.ttf",size)
+    except OSError:
+        try:font=ImageFont.truetype("DejaVuSans-Bold.ttf",size)
+        except OSError:font=ImageFont.load_default()
+    used=[]; labels=[]
+    def overlaps(a,b):return a[0]<b[2] and a[2]>b[0] and a[1]<b[3] and a[3]>b[1]
+    for label,score,box in sorted(preds,key=lambda p:p[1],reverse=True):
+        color="#087F55" if label==0 else "#BE2635"
+        x1,y1,x2,y2=[round(k*factor) for k in box]
+        x1,x2=max(0,min(W-1,x1)),max(0,min(W-1,x2));y1,y2=max(0,min(H-1,y1)),max(0,min(H-1,y2))
+        if x2<=x1 or y2<=y1:continue
+        draw.rectangle((x1,y1,x2,y2),outline="#FFFFFF",width=line+2)
+        draw.rectangle((x1,y1,x2,y2),outline=color,width=line)
+        label_text=("Casque" if label==0 else "Sans casque")+("" if reference else f" {score:.0%}")
+        bounds=draw.textbbox((0,0),label_text,font=font);tw=bounds[2]-bounds[0]+2*pad;th=bounds[3]-bounds[1]+2*pad
+        labels.append((x1,y1,x2,y2,color,label_text,tw,th,bounds))
+    for x1,y1,x2,y2,color,label_text,tw,th,bounds in labels:
+        positions=[]
+        for k in range(7):
+            for x,y in [(x1,y1-th-2-k*(th+3)),(x1,y2+2+k*(th+3)),(x2+3+k*(tw+3),y1),(x1-tw-3-k*(tw+3),y1)]:
+                x=max(0,min(x,W-tw));y=max(0,min(y,H-th));positions.append((x,y,x+tw,y+th))
+        rect=next((r for r in positions if not any(overlaps(r,b) for b in used)),None)
+        if rect is None:continue  # Exact scores are still listed in the prediction table.
+        used.append(rect)
+        if rect[1]<y1-th-5 or rect[1]>y2+5 or rect[0]>x2+5 or rect[2]<x1-5:
+            draw.line((max(rect[0],min(x1,rect[2])),max(rect[1],min(y1,rect[3])),x1,y1),fill=color,width=line)
+        draw.rounded_rectangle(rect,radius=pad,fill=color)
+        draw.text((rect[0]+pad-bounds[0],rect[1]+pad-bounds[1]),label_text,font=font,fill="white")
+    return canvas
+
+def demo_reference(path,im):
+    if not path or not path.startswith("data/safesite_v2/images/test/"):return None
+    lab=ROOT/path.replace("/images/","/labels/");lab=lab.with_suffix(".txt")
+    if not lab.is_file():return None
+    w,h=im.size; boxes=[]
+    for line in lab.read_text(encoding="utf-8").splitlines():
+        parts=line.split()
+        if len(parts)!=5:continue
+        c,x,y,bw,bh=map(float,parts)
+        boxes.append((int(c),1.,[(x-bw/2)*w,(y-bh/2)*h,(x+bw/2)*w,(y+bh/2)*h]))
+    return boxes
+
+def match_demo(preds,reference):
+    # One-to-one class-aware greedy matching by confidence with IoU >= 0.5.
+    def iou(a,b):
+        inter=max(0,min(a[2],b[2])-max(a[0],b[0]))*max(0,min(a[3],b[3])-max(a[1],b[1]))
+        union=max(0,a[2]-a[0])*max(0,a[3]-a[1])+max(0,b[2]-b[0])*max(0,b[3]-b[1])-inter
+        return inter/union if union else 0
+    used=set()
+    for c,_,box in sorted(preds,key=lambda p:p[1],reverse=True):
+        candidates=[(iou(box,b),i) for i,(cl,_,b) in enumerate(reference) if i not in used and c==cl]
+        if candidates:
+            score,i=max(candidates)
+            if score>=.5:used.add(i)
+    tp=len(used);return tp,len(preds)-tp,len(reference)-tp
+
 def demo(d):
-    title("Démonstration","Inspecter une image","Prévisualisation locale ; choisissez le détecteur et lancez une analyse.")
-    ms=models(d,"detection"); folder=BASE/"detection/full"
-    available=[m for m in ms if (folder/m["checkpoint"]).is_file()]
-    if not available:return st.info("Les poids entraînés ne sont pas versionnés. Installez-les localement pour activer la démonstration.")
-    a,b=st.columns([1,2])
-    with a:
-        with st.container(border=True):
-            model=st.selectbox("Détecteur",["Comparer les deux"]+[m["name"] for m in available] if len(available)>1 else [m["name"] for m in available],format_func=lambda x:LABELS.get(x,x),index=1 if len(available)>1 else 0)
-            threshold=st.slider("Seuil de confiance",.05,.95,.25,.05)
-            source=st.radio("Source de l’image",["Image du dataset","Importer une image"])
-            im=None;token=None
+    st.markdown('<div class="safe-hero"><div class="safe-kicker">SAFESITE · INSPECTION VISUELLE</div><h1>Centre de contrôle industriel</h1><p>Analysez une scène réelle, comparez les détecteurs et vérifiez les prédictions à partir des annotations de référence.</p></div>',unsafe_allow_html=True)
+    folder=BASE/"detection/full"
+    available=[m for m in models(d,"detection") if (folder/m["checkpoint"]).is_file()]
+    if not available:return st.info("Les poids entraînés ne sont pas disponibles localement.")
+    manifest=ROOT/"data/safesite_v2/images.csv";items=[]
+    if manifest.is_file():
+        with manifest.open(encoding="utf-8") as f:
+            items=[r["path"] for r in csv.DictReader(f) if r["split"]=="test" and (ROOT/r["path"]).is_file()]
+    curated={Path(x).name:x for x in items if Path(x).name in DEMO_SCENES}
+    im=None;token=None;reference=None;scene="Image importée";description="";selected_path=None
+    with st.container(border=True):
+        source=st.radio("Source de l’image",["Scènes industrielles","Tout le jeu de test","Importer une image"],horizontal=True,key="demo_source_pro")
+        left,right=st.columns([1.6,1])
+        with left:
             if source=="Importer une image":
                 upload=st.file_uploader("Image JPG, JPEG ou PNG",type=["jpg","jpeg","png"])
                 if upload:
-                    try:im=Image.open(upload).convert("RGB");token=upload.file_id
+                    try:im=Image.open(upload).convert("RGB");token=upload.file_id;scene=upload.name
                     except Exception:st.error("Image illisible.")
-            else:
-                manifest=ROOT/"data/safesite_v2/images.csv"
-                if manifest.exists():
-                    with manifest.open(encoding="utf-8") as f:items=[r["path"] for r in csv.DictReader(f) if r["split"]=="test"]
-                    selected_path=st.selectbox("Exemple de test",items,format_func=lambda x:Path(x).name)
-                    if (ROOT/selected_path).exists():im=Image.open(ROOT/selected_path).convert("RGB");token=selected_path
-                else:st.info("Images locales indisponibles.")
-            go=st.button("Lancer l’inspection",type="primary",disabled=im is None,width="stretch")
-            st.caption("Inférence sur CPU pour une démonstration compatible et stable.")
+            elif source=="Scènes industrielles" and curated:
+                names=[name for name in DEMO_SCENES if name in curated]
+                chosen=st.selectbox("Scène à inspecter",names,format_func=lambda x:DEMO_SCENES[x][0],key="industrial_scene_pro")
+                selected_path=curated[chosen];scene,description=DEMO_SCENES[chosen]
+            elif source=="Scènes industrielles":st.info("Scènes industrielles locales indisponibles. Importez une image ou choisissez le jeu de test.")
+            elif items:
+                selected_path=st.selectbox("Image de test",items,format_func=lambda x:Path(x).name,key="all_test_scene_pro");scene=Path(selected_path).name
+            else:st.info("Images de test locales indisponibles.")
+        with right:
+            model=st.selectbox("Détecteur",(["Comparer les deux"] if len(available)>1 else [])+[m["name"] for m in available],format_func=lambda x:LABELS.get(x,x),key="model_pro")
+        if selected_path:
+            im=Image.open(ROOT/selected_path).convert("RGB");token=selected_path
+        l,r=st.columns([1.6,1]);threshold=l.slider("Seuil de confiance",.05,.95,.25,.05,format="%.2f",key="threshold_pro")
+        go=r.button("Lancer l’inspection",type="primary",disabled=im is None,width="stretch",key="inspect_pro")
+        st.caption("Modèles entraînés du projet · Inférence locale sur CPU · seuil commun aux détecteurs")
+    if source=="Scènes industrielles" and curated:
+        with st.expander("Galerie des scènes industrielles",expanded=False):
+            names=[name for name in DEMO_SCENES if name in curated]
+            for i in range(0,len(names),3):
+                for col,name in zip(st.columns(3),names[i:i+3]):
+                    col.image(str(ROOT/curated[name]),width="stretch")
+                    col.button(DEMO_SCENES[name][0],key="scene_gallery_"+name,width="stretch",on_click=lambda f=name:st.session_state.update(industrial_scene_pro=f))
     if im is None:return
-    im.thumbnail((1600,1600))
+    im.thumbnail((1600,1600));reference=demo_reference(selected_path,im)
     key=(token,model,threshold)
     if go:
         outputs={}
-        with st.spinner("Analyse en cours…"):
+        with st.spinner("Analyse de la scène en cours…"):
             for m in available:
                 if model not in ["Comparer les deux",m["name"]]:continue
                 try:
                     preds,elapsed=infer(im,m["name"],folder/m["checkpoint"],threshold,d["detection"].get("settings",{}).get("compact",False))
                     outputs[m["name"]]=(preds,elapsed)
                 except Exception as exc:st.error(f"{LABELS[m['name']]} : {exc}")
-        st.session_state["inspection"]=(key,outputs)
-    with b:
-        if "inspection" not in st.session_state or st.session_state["inspection"][0]!=key:
-            st.image(im,caption="Image prête à analyser",width="stretch")
-        else:
-            for name,(preds,elapsed) in st.session_state["inspection"][1].items():
-                st.subheader(LABELS[name])
-                x,y,z=st.columns(3);x.metric("Casques",sum(c==0 for c,_,_ in preds));y.metric("Sans casque",sum(c==1 for c,_,_ in preds));z.metric("Temps (ms)",f"{elapsed:.0f}")
-                st.image(annotate(im,preds),caption=f"{len(preds)} détections au seuil {threshold:.0%}",width="stretch")
-                out=io.BytesIO();annotate(im,preds).save(out,format="PNG")
-                st.download_button("Exporter l’image annotée",out.getvalue(),f"safesite_{name}.png","image/png",key=f"dl_{name}")
-    st.warning("Prototype académique. L’absence de détection n’est pas une preuve de sécurité.")
+        st.session_state["inspection_pro"]=(key,outputs)
+    st.subheader(scene)
+    if description:st.caption(description)
+    result=st.session_state.get("inspection_pro")
+    outputs=result[1] if result and result[0]==key else {}
+    if not outputs:
+        with st.container(border=True):
+            st.image(im,width="stretch")
+            st.caption("Image originale · "+f"{im.width} × {im.height} pixels"+(" · SHWD / test" if selected_path else " · Import utilisateur"))
+    else:
+        st.markdown('<div class="safe-key"><span class="safe-dot green"></span> Casque détecté &nbsp;&nbsp; <span class="safe-dot red"></span> Sans casque détecté</div>',unsafe_allow_html=True)
+        panels=st.columns(len(outputs))
+        summary=[]
+        if reference is not None:
+            summary.append({"Source":"Annotations SHWD","Casques":sum(c==0 for c,_,_ in reference),"Sans casque":sum(c==1 for c,_,_ in reference),"Total":len(reference),"Temps (ms)":None})
+        for panel,(name,(preds,elapsed)) in zip(panels,outputs.items()):
+            with panel:
+                with st.container(border=True):
+                    st.markdown(f"**{LABELS[name]}**")
+                    annotated=draw_detections(im,preds)
+                    st.image(annotated,width="stretch")
+                    helmets=sum(c==0 for c,_,_ in preds);nohelmets=sum(c==1 for c,_,_ in preds)
+                    x,y=st.columns(2);x.metric("Casques détectés",helmets);y.metric("Sans casque détecté",nohelmets)
+                    st.caption(f"{len(preds)} détections au seuil {threshold:.0%} · {elapsed:.0f} ms")
+                    row={"Source":LABELS[name],"Casques":helmets,"Sans casque":nohelmets,"Total":len(preds),"Temps (ms)":round(elapsed)}
+                    if reference is not None:
+                        tp,fp,fn=match_demo(preds,reference);row.update({"Appariées":tp,"Faux positifs":fp,"Manquées":fn})
+                    summary.append(row)
+                    out=io.BytesIO();annotated.save(out,format="PNG")
+                    st.download_button("Exporter le résultat",out.getvalue(),f"safesite_{name}.png","image/png",key=f"pro_dl_{name}",width="stretch")
+        st.subheader("Comparaison sur cette image")
+        st.dataframe(pd.DataFrame(summary),hide_index=True,width="stretch",column_config={"Temps (ms)":st.column_config.NumberColumn(format="%.0f ms")})
+        st.caption("Appariement unique par classe, IoU ≥ 0,50. Les temps excluent le chargement des poids. Ces mesures concernent uniquement cette image, et non tout le jeu de test." if reference is not None else "Sans annotation de référence, les comptages ne mesurent pas l’exactitude. Temps hors chargement des poids.")
+        with st.expander("Voir l’image originale et les annotations de référence",expanded=False):
+            if reference is not None:
+                a,b=st.columns(2);a.image(im,caption="Image originale",width="stretch");b.image(draw_detections(im,reference,True),caption="Annotations SHWD (référence)",width="stretch")
+            else:st.image(im,caption="Image originale · aucune annotation disponible",width="stretch")
+        with st.expander("Détail de toutes les prédictions et niveaux de confiance"):
+            rows=[{"Modèle":LABELS[name],"Classe":"Casque" if c==0 else "Sans casque","Confiance":s} for name,(preds,_) in outputs.items() for c,s,_ in preds]
+            if rows:st.dataframe(pd.DataFrame(rows).sort_values(["Modèle","Confiance"],ascending=[True,False]),hide_index=True,width="stretch",column_config={"Confiance":st.column_config.ProgressColumn(min_value=0,max_value=1,format="%.2f")})
+            else:st.info("Aucune prédiction au seuil sélectionné.")
+    st.warning("Prototype académique : une absence d’alerte ne garantit pas la sécurité sur le terrain.")
 
 def reports(d):
     title("Documentation","Rapport et reproductibilité","Accéder au rapport technique, aux graphiques et au code source.")
